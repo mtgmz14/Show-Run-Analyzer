@@ -1,0 +1,92 @@
+! Cisco Nexus running-configuration demo
+version 9.3(5)
+hostname N9K-SPINE-01
+
+feature ospf
+feature bgp
+feature interface-vlan
+feature lacp
+feature vrf-member-change
+
+vrf context Mgmt-intf
+!
+vrf context Prod-Data
+  rd 65200:100
+  address-family ipv4 unicast
+    route-target filter-policy prefix-list FILTER-RT
+!
+ip prefix-list FILTER-RT seq 10 permit 10.200.0.0/16
+
+interface Ethernet1/1
+  description Uplink to N9K-LEAF-01
+  no switchport
+  vrf member Prod-Data
+  ip address 10.0.0.1/30
+  ip router ospf 100 area 0.0.0.0
+  no shutdown
+
+interface Ethernet1/2
+  description Uplink to N9K-LEAF-02
+  no switchport
+  vrf member Prod-Data
+  ip address 10.0.0.5/30
+  ip router ospf 100 area 0.0.0.0
+  no shutdown
+
+interface Ethernet1/48
+  description LACP Member 1 to Edge-SW
+  switchport
+  switchport mode trunk
+  switchport trunk allowed vlan 100,200
+  channel-group 5 mode active
+  no shutdown
+
+interface Ethernet1/49
+  description LACP Member 2 to Edge-SW
+  switchport
+  switchport mode trunk
+  switchport trunk allowed vlan 100,200
+  channel-group 5 mode active
+  no shutdown
+
+interface Port-channel5
+  description LACP Bundle to Edge-SW
+  switchport
+  switchport mode trunk
+  switchport trunk allowed vlan 100,200
+  no shutdown
+
+interface Vlan100
+  description Production LAN gateway
+  vrf member Prod-Data
+  ip address 10.200.100.1/24
+  no shutdown
+
+interface Vlan200
+  description Backup LAN gateway
+  vrf member Prod-Data
+  ip address 10.200.200.1/24
+  no shutdown
+
+interface loopback0
+  description Router ID
+  vrf member Prod-Data
+  ip address 192.168.250.1/32
+  ip router ospf 100 area 0.0.0.0
+
+router ospf 100
+  vrf Prod-Data
+    router-id 192.168.250.1
+
+router bgp 65200
+  vrf Prod-Data
+    address-family ipv4 unicast
+      redistribute ospf 100 route-map REDIST-OSPF
+
+ip access-list PROD-ACL
+  10 permit tcp any any eq 80
+  20 permit tcp any any eq 443
+  30 deny ip any any
+
+route-map REDIST-OSPF permit 10
+  match ip address prefix-list FILTER-RT

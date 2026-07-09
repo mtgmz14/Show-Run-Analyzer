@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "dgSpecHash": "IszYmMWJCg4=",
+  "success": true,
+  "projectFilePath": "C:\\Prog\\Show Run Analyzer\\ShowRunAnalyzer.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\mateusz.giemza\\.nuget\\packages\\microsoft.web.webview2\\1.0.4078.44\\microsoft.web.webview2.1.0.4078.44.nupkg.sha512"
+  ],
+  "logs": []
+}

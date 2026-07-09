@@ -1,0 +1,138 @@
+! Cisco Catalyst running-configuration demo
+version 15.2
+no service pad
+service timestamps debug datetime msec
+service timestamps log datetime msec
+no service password-encryption
+!
+hostname SW-CORE-CATALYST
+!
+boot-start-marker
+boot-end-marker
+!
+vrf definition Transit
+ rd 65001:1
+ !
+ address-family ipv4
+ exit-address-family
+!
+vrf definition Internal
+ rd 65001:2
+ !
+ address-family ipv4
+ exit-address-family
+!
+no ip domain-lookup
+ip domain-name enterprise.local
+!
+vlan 10
+ name User_Data
+!
+vlan 20
+ name VoIP_Voice
+!
+vlan 30
+ name DMZ_Servers
+!
+vlan 99
+ name Management
+!
+interface Port-channel10
+ description LACP Uplink to SW-DIST-01
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,99
+!
+interface GigabitEthernet1/0/1
+ description Access port for User PC
+ switchport mode access
+ switchport access vlan 10
+ spanning-tree portfast edge
+!
+interface GigabitEthernet1/0/2
+ description VoIP Phone port
+ switchport mode access
+ switchport access vlan 10
+ switchport voice vlan 20
+ spanning-tree portfast edge
+!
+interface GigabitEthernet1/0/3
+ description Server in DMZ
+ switchport mode access
+ switchport access vlan 30
+ ip access-group SECURE-ACL in
+!
+interface GigabitEthernet1/0/4
+ description LACP Member 1
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,99
+ channel-group 10 mode active
+!
+interface GigabitEthernet1/0/5
+ description LACP Member 2
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,99
+ channel-group 10 mode active
+!
+interface GigabitEthernet1/0/12
+ description Unused Port
+ shutdown
+!
+interface GigabitEthernet2/0/1
+ description Routed uplink to Edge Router
+ vrf forwarding Transit
+ ip address 10.255.0.2 255.255.255.252
+ no switchport
+!
+interface Vlan10
+ description Gateway for User Data
+ vrf forwarding Internal
+ ip address 10.10.10.1 255.255.255.0
+ ip helper-address 10.254.1.50
+!
+interface Vlan20
+ description Gateway for VoIP
+ vrf forwarding Internal
+ ip address 10.10.20.1 255.255.255.0
+ ip helper-address 10.254.1.50
+!
+interface Loopback0
+ description OSPF Router ID
+ ip address 192.168.255.1 255.255.255.255
+!
+router ospf 1
+ router-id 192.168.255.1
+ network 192.168.255.1 0.0.0.0 area 0
+ network 10.255.0.0 0.0.0.3 area 0
+!
+router bgp 65100
+ bgp log-neighbor-changes
+ neighbor 10.255.0.1 remote-as 65000
+ neighbor 10.255.0.1 description Core_Router
+ !
+ address-family ipv4
+  network 10.10.10.0 mask 255.255.255.0
+  network 10.10.20.0 mask 255.255.255.0
+  neighbor 10.255.0.1 activate
+  neighbor 10.255.0.1 route-map PREFER-IN in
+ exit-address-family
+!
+ip prefix-list ALLOWED-PREFIXES seq 10 permit 10.10.0.0/16 ge 24 le 24
+!
+route-map PREFER-IN permit 10
+ match ip address prefix-list ALLOWED-PREFIXES
+ set local-preference 200
+!
+ip access-list extended SECURE-ACL
+ permit tcp any host 10.10.30.10 eq 80
+ permit tcp any host 10.10.30.10 eq 443
+ deny ip any any log
+!
+ip access-list standard VTY-ACL
+ permit 10.254.99.0 0.0.0.255
+ deny any log
+!
+line vty 0 4
+ access-class VTY-ACL in
+ transport input ssh
+!
+end

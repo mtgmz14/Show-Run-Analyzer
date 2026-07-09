@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cisco Show Run Analyzer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Main Application Container -->
+    <div class="app-container">
+        
+        <!-- Header Bar -->
+        <header class="app-header">
+            <div class="header-logo">
+                <span class="logo-icon">⚡</span>
+                <h1>Show Run <span class="accent-text">Analyzer</span></h1>
+            </div>
+            
+            <!-- Full View Switcher Tabs -->
+            <div class="header-navigation">
+                <button class="nav-tab active" id="navTabWorkspace">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                    Analizator
+                </button>
+                <button class="nav-tab" id="navTabCompare">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20L20 4M20 16v5h-5M4 4l16 16"/></svg>
+                    Porównywarka (Diff)
+                </button>
+            </div>
+            
+            <div class="header-status" id="headerStatus">
+                <div class="status-badge status-empty" id="statusBadge">Brak konfiguracji</div>
+                <div class="file-info" id="fileInfo">Wklej lub wczytaj running-config</div>
+            </div>
+            
+            <div class="header-actions">
+                <button class="btn btn-secondary" id="btnLoadConfig">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+                    Wczytaj plik
+                </button>
+            </div>
+        </header>
+        
+        <!-- App Workspace Views -->
+        <div class="workspace-views-container">
+            
+            <!-- VIEW 1: Main Analyzer Workspace -->
+            <main class="app-workspace-view" id="viewWorkspace">
+                
+                <!-- Left Sidebar: Search & Outline -->
+                <aside class="workspace-panel panel-left disabled-when-empty" id="panelLeft">
+                    <!-- Global Search -->
+                    <div class="panel-section section-search">
+                        <div class="section-header">
+                            <h3>Inteligentne Szukanie</h3>
+                        </div>
+                        <div class="search-input-wrapper">
+                            <input type="text" id="inputSearch" placeholder="Szukaj (np. IP, VLAN, opis)..." disabled>
+                            <span class="search-clear" id="searchClear">&times;</span>
+                        </div>
+                        <div class="search-options">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="chkRegex"> Regex
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="chkExtractSection" checked> Całe sekcje
+                            </label>
+                        </div>
+                        <div class="search-results-info" id="searchResultsInfo"></div>
+                    </div>
+                    
+                    <!-- Navigation Outline -->
+                    <div class="panel-section section-outline flex-grow">
+                        <div class="section-header">
+                            <h3>Struktura (Outline)</h3>
+                            <span class="badge" id="outlineCount">0</span>
+                        </div>
+                        <div class="outline-tree" id="outlineTree">
+                            <div class="outline-empty-msg">Brak ustrukturyzowanych sekcji</div>
+                        </div>
+                    </div>
+                </aside>
+                
+                <!-- Center Panel: Land-to-Paste or Code View -->
+                <section class="workspace-panel panel-center" id="panelCenter">
+                    <!-- LANDING: Paste Workspace (Default Starting state) -->
+                    <div class="landing-paste-container" id="landingPasteContainer">
+                        <div class="paste-card">
+                            <div class="paste-card-header">
+                                <span class="paste-card-icon">📋</span>
+                                <h2>Wklej running-config switcha Cisco</h2>
+                                <p>Skopiuj całą konfigurację (Catalyst lub Nexus) ze schowka i wklej ją poniżej, aby rozpocząć automatyczną analizę.</p>
+                            </div>
+                            
+                            <textarea class="textarea-landing-paste" id="txtLandingPaste" placeholder="Wklej tutaj wynik 'show running-config'..." autofocus></textarea>
+                            
+                            <div class="paste-card-actions">
+                                <button class="btn btn-primary" id="btnAnalyzeLanding">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                                    Analizuj konfigurację
+                                </button>
+                                <span class="paste-card-or">lub</span>
+                                <button class="btn btn-secondary" id="btnFileLanding">Wybierz plik z dysku</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- CODE VIEW: Active configuration presentation -->
+                    <div class="code-view-wrapper-active hidden" id="codeViewWrapperActive">
+                        <div class="code-view-header">
+                            <div class="code-file-name" id="currentFileName">running-config.txt</div>
+                            <div class="code-actions">
+                                <button class="btn btn-small btn-secondary" id="btnCopyView" title="Skopiuj widoczny kod">Kopiuj</button>
+                                <button class="btn btn-small btn-secondary" id="btnResetView" title="Resetuj filtry i pokaż całą konfigurację">Pokaż całość</button>
+                                <button class="btn btn-small btn-secondary btn-danger" id="btnClearConfig" title="Wyczyść i wklej nowy config">Wyczyść</button>
+                            </div>
+                        </div>
+                        
+                        <div class="code-view-container" id="codeViewContainer">
+                            <div class="code-display-wrapper" id="codeDisplayWrapper">
+                                <div class="line-numbers" id="lineNumbers"></div>
+                                <pre class="code-pre"><code class="code-content" id="codeContent"></code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+                <!-- Right Sidebar: Interface Summary & Smart Inspector -->
+                <aside class="workspace-panel panel-right disabled-when-empty" id="panelRight">
+                    <!-- Interface Summary Grid -->
+                    <div class="panel-section section-interfaces">
+                        <div class="section-header">
+                            <h3>Podsumowanie Interfejsów</h3>
+                            <span class="badge" id="interfaceCount">0</span>
+                        </div>
+                        <div class="interface-filters">
+                            <button class="filter-chip active" data-filter="all">Wszystkie</button>
+                            <button class="filter-chip" data-filter="active">Aktywne</button>
+                            <button class="filter-chip" data-filter="routed">L3 Routed</button>
+                            <button class="filter-chip" data-filter="trunk">Trunki</button>
+                            <button class="filter-chip" data-filter="access">Access</button>
+                            <button class="filter-chip" data-filter="shut">Shutdown</button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="dense-table" id="tableInterfaces">
+                                <thead>
+                                    <tr>
+                                        <th data-sort="name">Port ↕</th>
+                                        <th data-sort="ip">IP / VRF ↕</th>
+                                        <th data-sort="vlan">VLAN / Opis ↕</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tableInterfacesBody">
+                                    <tr>
+                                        <td colspan="3" class="table-empty">Wklej konfigurację</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <!-- Smart Inspector -->
+                    <div class="panel-section section-inspector">
+                        <div class="section-header">
+                            <h3>Smart Inspector</h3>
+                            <button class="btn btn-small" id="btnClearInspector" style="display: none;">Reset</button>
+                        </div>
+                        <div class="inspector-content" id="inspectorContent">
+                            <div class="inspector-placeholder">
+                                <p>Kliknij element w konfiguracji (port, VLAN, ACL, VRF, Route-map, static route itp.), aby zbadać powiązania.</p>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+                
+            </main>
+            
+            <!-- VIEW 2: Full-screen Compare Workspace -->
+            <main class="app-workspace-view hidden" id="viewCompare">
+                
+                <!-- If No Second config is loaded -->
+                <div class="diff-empty-state" id="diffEmptyState">
+                    <div class="diff-paste-card">
+                        <div class="paste-card-header">
+                            <span class="paste-card-icon">⚖️</span>
+                            <h2>Porównaj z inną konfiguracją</h2>
+                            <p>Wklej konfigurację referencyjną ze schowka (np. przed zmianą) lub wczytaj plik, aby porównać zmiany side-by-side.</p>
+                        </div>
+                        
+                        <textarea class="textarea-landing-paste" id="txtPasteCompare" placeholder="Wklej tutaj drugą konfigurację..."></textarea>
+                        
+                        <div class="paste-card-actions">
+                            <button class="btn btn-primary" id="btnAnalyzeComparePaste">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20L20 4M20 16v5h-5M4 4l16 16"/></svg>
+                                Porównaj konfiguracje
+                            </button>
+                            <span class="paste-card-or">lub</span>
+                            <button class="btn btn-secondary" id="btnDiffLoadSecond">Wczytaj plik do porównania</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Side-by-side Diff Viewer columns -->
+                <div class="diff-view-wrapper hidden" id="diffViewWrapper">
+                    <div class="diff-view-columns">
+                        <!-- Left Panel: Original Configuration -->
+                        <div class="diff-column">
+                            <div class="diff-column-header" id="diffLeftTitle">Aktywna konfiguracja</div>
+                            <div class="diff-scroll" id="diffLeftScroll">
+                                <pre class="diff-pre"><code id="diffLeftContent"></code></pre>
+                            </div>
+                        </div>
+                        <!-- Right Panel: Compared Configuration -->
+                        <div class="diff-column">
+                            <div class="diff-column-header" id="diffRightTitle">Konfiguracja do porównania</div>
+                            <div class="diff-scroll" id="diffRightScroll">
+                                <pre class="diff-pre"><code id="diffRightContent"></code></pre>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="diff-actions-footer">
+                        <div class="diff-stats" id="diffStats">Znaleziono: 0 zmian</div>
+                        <button class="btn btn-secondary btn-small" id="btnResetDiff">Zamknij porównanie</button>
+                    </div>
+                </div>
+                
+            </main>
+            
+        </div>
+        
+    </div>
+    
+    <!-- Scripts -->
+    <script src="parser.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
